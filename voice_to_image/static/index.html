@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>🎨 Dream Painter</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/css/style.css">
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ── TOP: compact controls ── -->
+  <header class="header">
+    <h1>🎨 Dream Painter</h1>
+    <p>Say what you want to see, and watch it appear!</p>
+  </header>
+
+  <div class="duration-row">
+    <label>⏱</label>
+    <button class="dur-btn" data-s="3" aria-label="3 seconds">3s</button>
+    <button class="dur-btn active" data-s="5" aria-label="5 seconds">5s</button>
+    <button class="dur-btn" data-s="8" aria-label="8 seconds">8s</button>
+    <button class="dur-btn" data-s="10" aria-label="10 seconds">10s</button>
+  </div>
+
+  <div id="statusMsg" class="dim">Ready — tap the mic!</div>
+
+  <!-- ── Stepped progress indicator ── -->
+  <div class="steps" id="stepsIndicator">
+    <span class="step" data-step="record">🎤 Record</span>
+    <span class="step-arrow">→</span>
+    <span class="step" data-step="transcribe">📝 Transcribe</span>
+    <span class="step-arrow">→</span>
+    <span class="step" data-step="generate">🎨 Generate</span>
+  </div>
+
+  <div id="transcriptBubble"></div>
+  <div class="error-box" id="errorBox"></div>
+
+  <!-- ── CENTER: always-visible image area ── -->
+  <div class="image-frame" id="imageFrame">
+    <div class="img-placeholder" id="imgPlaceholder">
+      <span class="ph-icon">🖼️</span>
+      <span class="ph-text">Your picture will appear here</span>
+    </div>
+    <img id="outputImg" src="" alt="Generated image">
+  </div>
+
+  <!-- ── BOTTOM: button bar ── -->
+  <div class="bottom-bar">
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="action-row">
+      <button id="resetBtn" onclick="resetAll()" aria-label="Reset">🔄</button>
+      <button id="uploadBtn" onclick="document.getElementById('fileInput').click()" aria-label="Upload a picture">📷</button>
+      <button id="recordBtn" onclick="startPipeline()">
+        <div class="spinner"></div>
+        <span class="btn-icon">🎤</span>
+        <span class="btn-label">Tap &amp; Talk!</span>
+      </button>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleUpload(this)">
+    <p class="hint">🌟 "a purple dragon over a rainbow castle"</p>
+  </div>
+
+</div>
+
+<script src="/static/js/script.js"></script>
+</body>
+</html>

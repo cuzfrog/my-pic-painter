@@ -1,12 +1,4 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>🎨 Dream Painter</title>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
-<style>
-  :root {
+:root {
     --sky:    #e8f4ff;
     --cloud:  #ffffff;
     --sun:    #ffcc00;
@@ -103,6 +95,15 @@
     cursor: pointer;
     transition: all 0.15s;
   }
+  .dur-btn:hover {
+    border-color: var(--pop2);
+    color: var(--pop2);
+    background: #f5f0ff;
+  }
+  .dur-btn:focus-visible {
+    outline: 3px solid var(--pop2);
+    outline-offset: 2px;
+  }
   .dur-btn:active { transform: scale(0.95); }
   .dur-btn.active {
     background: var(--pop2);
@@ -118,11 +119,18 @@
     color: var(--ink);
     text-align: center;
     min-height: 1.1em;
-    transition: opacity 0.3s;
+    transition: opacity 0.4s ease, transform 0.3s ease;
     flex-shrink: 0;
     padding: 1px 0;
   }
   #statusMsg.dim { opacity: 0.5; }
+  #statusMsg.slide-in {
+    animation: slide-fade 0.35s ease both;
+  }
+  @keyframes slide-fade {
+    from { opacity: 0; transform: translateY(-6px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
 
   #transcriptBubble {
     background: white;
@@ -137,9 +145,11 @@
     flex-shrink: 0;
     margin: 2px 0;
     box-shadow: 0 2px 8px rgba(132,94,194,0.08);
+  }
+  #transcriptBubble.visible {
+    display: block;
     animation: pop-in 0.3s cubic-bezier(0.34,1.56,0.64,1);
   }
-  #transcriptBubble.visible { display: block; }
 
   .error-box {
     background: #fff0f0;
@@ -153,9 +163,11 @@
     display: none;
     flex-shrink: 0;
     margin: 2px 0;
+  }
+  .error-box.visible {
+    display: block;
     animation: pop-in 0.3s ease;
   }
-  .error-box.visible { display: block; }
 
   @keyframes pop-in {
     from { opacity: 0; transform: scale(0.85); }
@@ -228,7 +240,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 18px;
+    gap: 14px;
   }
 
   .progress-wrap {
@@ -247,7 +259,7 @@
     transition: width 0.1s linear;
   }
 
-  #uploadBtn {
+  #uploadBtn, #resetBtn {
     width: 52px; height: 52px;
     border-radius: 50%;
     background: white;
@@ -261,7 +273,16 @@
     transition: all 0.15s;
     box-shadow: 0 3px 10px rgba(0,0,0,0.06);
   }
-  #uploadBtn:active { transform: scale(0.93); background: #f0f3ff; }
+  #uploadBtn:hover, #resetBtn:hover {
+    background: #f0f3ff;
+    border-color: var(--pop2);
+  }
+  #uploadBtn:focus-visible, #resetBtn:focus-visible,
+  #recordBtn:focus-visible {
+    outline: 3px solid var(--pop2);
+    outline-offset: 3px;
+  }
+  #uploadBtn:active, #resetBtn:active { transform: scale(0.93); background: #f0f3ff; }
   #uploadBtn.has-image {
     border-color: var(--grass);
     background: #eaffea;
@@ -279,9 +300,10 @@
     align-items: center;
     justify-content: center;
     gap: 0px;
-    transition: transform 0.15s, box-shadow 0.15s;
+    transition: transform 0.15s, box-shadow 0.15s, background 0.3s ease;
     position: relative;
   }
+  #recordBtn:hover:not(.working) { transform: scale(1.06); }
   #recordBtn:active { transform: scale(0.94); }
   #recordBtn.recording {
     background: linear-gradient(135deg, #ff3c3c 0%, #ff6b6b 100%);
@@ -338,6 +360,47 @@
     line-height: 1.2;
   }
 
+  /* ── Stepped progress indicator ── */
+  .steps {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    flex-shrink: 0;
+    padding: 2px 0;
+    font-size: 0.65rem;
+    font-weight: 700;
+  }
+  .steps.visible { display: flex; }
+  .step {
+    color: var(--muted);
+    opacity: 0.4;
+    transition: all 0.3s ease;
+    white-space: nowrap;
+  }
+  .step.active {
+    color: var(--pop2);
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  .step.done {
+    color: var(--grass);
+    opacity: 0.8;
+  }
+  .step-arrow {
+    color: var(--muted);
+    opacity: 0.25;
+    font-size: 0.6rem;
+  }
+
+  /* ── Reset button special states ── */
+  #resetBtn {
+    font-size: 1.2rem;
+  }
+  #resetBtn:active {
+    transform: scale(0.88) rotate(-30deg);
+  }
+
   /* ── Desktop: larger controls ── */
   @media (min-width: 600px) {
     body { padding: 12px 16px 0; }
@@ -351,11 +414,14 @@
     #statusMsg { font-size: 0.82rem; }
     #transcriptBubble { font-size: 0.85rem; padding: 5px 14px; }
     .error-box { font-size: 0.82rem; }
+    .steps { font-size: 0.75rem; gap: 8px; }
     .image-frame { margin: 6px 0; }
     .ph-text { font-size: 1rem; }
     .bottom-bar { gap: 6px; padding: 6px 0 8px; }
+    .action-row { gap: 18px; }
     #recordBtn { width: 100px; height: 100px; }
-    #uploadBtn { width: 64px; height: 64px; font-size: 1.6rem; }
+    #uploadBtn, #resetBtn { width: 64px; height: 64px; font-size: 1.6rem; }
+    #resetBtn { font-size: 1.3rem; }
     .btn-icon { font-size: 2rem; }
     .btn-label { font-size: 0.7rem; }
     .hint { font-size: 0.72rem; }
@@ -367,238 +433,3 @@
     .btn-icon { font-size: 2.4rem; }
     .btn-label { font-size: 0.8rem; }
   }
-</style>
-</head>
-<body>
-<div class="wrap">
-
-  <!-- ── TOP: compact controls ── -->
-  <header class="header">
-    <h1>🎨 Dream Painter</h1>
-    <p>Say what you want to see, and watch it appear!</p>
-  </header>
-
-  <div class="duration-row">
-    <label>⏱</label>
-    <button class="dur-btn" data-s="3">3s</button>
-    <button class="dur-btn active" data-s="5">5s</button>
-    <button class="dur-btn" data-s="8">8s</button>
-    <button class="dur-btn" data-s="10">10s</button>
-  </div>
-
-  <div id="statusMsg" class="dim">Ready — tap the mic!</div>
-  <div id="transcriptBubble"></div>
-  <div class="error-box" id="errorBox"></div>
-
-  <!-- ── CENTER: always-visible image area ── -->
-  <div class="image-frame" id="imageFrame">
-    <div class="img-placeholder" id="imgPlaceholder">
-      <span class="ph-icon">🖼️</span>
-      <span class="ph-text">Your picture will appear here</span>
-    </div>
-    <img id="outputImg" src="" alt="Generated image">
-  </div>
-
-  <!-- ── BOTTOM: button bar ── -->
-  <div class="bottom-bar">
-    <div class="progress-wrap" id="progressWrap">
-      <div class="progress-bar" id="progressBar"></div>
-    </div>
-    <div class="action-row">
-      <button id="uploadBtn" onclick="document.getElementById('fileInput').click()" title="Upload a picture">📷</button>
-      <button id="recordBtn" onclick="startPipeline()">
-        <div class="spinner"></div>
-        <span class="btn-icon">🎤</span>
-        <span class="btn-label">Tap &amp; Talk!</span>
-      </button>
-    </div>
-    <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleUpload(this)">
-    <p class="hint">🌟 "a purple dragon over a rainbow castle"</p>
-  </div>
-
-</div>
-
-<script>
-var duration = 5;
-var pollTimer = null;
-var progressTimer = null;
-var progressStart = null;
-var maxUploadDim = 1024;
-
-document.querySelectorAll('.dur-btn').forEach(function(btn) {
-  btn.addEventListener('click', function() {
-    document.querySelectorAll('.dur-btn').forEach(function(b) { b.classList.remove('active'); });
-    btn.classList.add('active');
-    duration = parseInt(btn.dataset.s);
-  });
-});
-
-function setBtn(mode) {
-  var btn = document.getElementById('recordBtn');
-  btn.className = '';
-  if (mode === 'recording') btn.classList.add('recording');
-  else if (mode === 'working') btn.classList.add('working');
-  else if (mode === 'done') btn.classList.add('done-state');
-}
-
-function showProgress(secs) {
-  var wrap = document.getElementById('progressWrap');
-  var bar  = document.getElementById('progressBar');
-  wrap.classList.add('visible');
-  bar.style.width = '0%';
-  progressStart = Date.now();
-  clearInterval(progressTimer);
-  progressTimer = setInterval(function() {
-    var pct = Math.min(100, ((Date.now() - progressStart) / (secs * 1000)) * 100);
-    bar.style.width = pct + '%';
-    if (pct >= 100) clearInterval(progressTimer);
-  }, 50);
-}
-
-function hideProgress() {
-  clearInterval(progressTimer);
-  document.getElementById('progressWrap').classList.remove('visible');
-  document.getElementById('progressBar').style.width = '0%';
-}
-
-function setStatus(msg, dim) {
-  var el = document.getElementById('statusMsg');
-  el.textContent = msg;
-  el.className = dim ? 'dim' : '';
-}
-
-function showTranscript(text) {
-  var el = document.getElementById('transcriptBubble');
-  el.textContent = '💬 "' + text + '"';
-  el.classList.add('visible');
-}
-
-function hideTranscript() {
-  document.getElementById('transcriptBubble').classList.remove('visible');
-}
-
-function showError(msg) {
-  var el = document.getElementById('errorBox');
-  el.textContent = '⚠️ ' + msg;
-  el.classList.add('visible');
-}
-
-function hideError() {
-  document.getElementById('errorBox').classList.remove('visible');
-}
-
-function showImage(url) {
-  var img = document.getElementById('outputImg');
-  var placeholder = document.getElementById('imgPlaceholder');
-  var uploadBtn = document.getElementById('uploadBtn');
-  img.src = url + '?t=' + Date.now();
-  img.classList.add('visible');
-  placeholder.classList.add('hidden');
-  uploadBtn.classList.add('has-image');
-}
-
-function hideImage() {
-  var img = document.getElementById('outputImg');
-  var placeholder = document.getElementById('imgPlaceholder');
-  var uploadBtn = document.getElementById('uploadBtn');
-  img.classList.remove('visible');
-  img.src = '';
-  placeholder.classList.remove('hidden');
-  uploadBtn.classList.remove('has-image');
-}
-
-/* ── Client-side image resize & upload ── */
-function handleUpload(input) {
-  if (!input.files || !input.files[0]) return;
-  var file = input.files[0];
-  var reader = new FileReader();
-  reader.onload = function(e) {
-    var img = new Image();
-    img.onload = function() {
-      var w = img.width, h = img.height;
-      var scale = Math.min(maxUploadDim / w, maxUploadDim / h, 1);
-      var nw = Math.round(w * scale);
-      var nh = Math.round(h * scale);
-
-      var canvas = document.createElement('canvas');
-      canvas.width = nw;
-      canvas.height = nh;
-      var ctx = canvas.getContext('2d');
-      ctx.drawImage(img, 0, 0, nw, nh);
-
-      canvas.toBlob(function(blob) {
-        var form = new FormData();
-        form.append('image', blob, 'upload.jpg');
-        fetch('/upload', { method: 'POST', body: form })
-          .then(function(r) { return r.json(); })
-          .then(function(data) {
-            if (data.ok) {
-              showImage(data.image_url);
-              setStatus('📷 Image ready — tap mic to modify it!');
-            } else {
-              showError(data.error || 'Upload failed');
-            }
-          })
-          .catch(function() { showError('Upload failed — is the server running?'); });
-      }, 'image/jpeg', 0.85);
-    };
-    img.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
-  input.value = '';  // allow re-uploading same file
-}
-
-async function startPipeline() {
-  var s = await (await fetch('/status')).json();
-  if (['recording','transcribing','generating'].includes(s.status)) return;
-
-  hideError();
-  hideTranscript();
-  hideImage();
-  setBtn('recording');
-  setStatus('🎤 Listening…');
-  showProgress(duration);
-
-  await fetch('/start', {
-    method: 'POST',
-    headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({duration: duration})
-  });
-
-  clearInterval(pollTimer);
-  pollTimer = setInterval(poll, 600);
-}
-
-async function poll() {
-  try {
-    var s = await (await fetch('/status')).json();
-    setStatus(s.message || '');
-
-    if (s.status === 'recording') {
-      setBtn('recording');
-    } else if (s.status === 'transcribing' || s.status === 'generating') {
-      hideProgress();
-      setBtn('working');
-      if (s.transcript) showTranscript(s.transcript);
-    } else if (s.status === 'done') {
-      clearInterval(pollTimer);
-      hideProgress();
-      setBtn('done');
-      if (s.transcript) showTranscript(s.transcript);
-      if (s.image_url)  showImage(s.image_url);
-      setStatus('✨ ' + s.message);
-    } else if (s.status === 'error') {
-      clearInterval(pollTimer);
-      hideProgress();
-      setBtn('');
-      showError(s.message);
-      setStatus('Tap to try again!', true);
-    }
-  } catch(e) {
-    clearInterval(pollTimer);
-    showError('Lost connection to the app server.');
-  }
-}
-</script>
-</body>
-</html>

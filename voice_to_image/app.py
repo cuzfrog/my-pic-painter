@@ -34,7 +34,7 @@ import numpy as np
 import requests
 import sounddevice as sd
 from faster_whisper import WhisperModel
-from flask import Flask, Response, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request, send_from_directory
 
 # Ensure console can handle emoji
 if sys.platform == "win32":
@@ -105,6 +105,34 @@ def find_node_by_class(workflow, class_type):
     return None
 
 
+def _ensure_placeholder():
+    """Upload a tiny valid PNG so LoadImage never fails with 'file not found'."""
+    import struct, zlib
+    def _make_png(w, h, r, g, b):
+        # Build a minimal RGBA PNG
+        def chunk(ctype, data):
+            c = ctype + data
+            return struct.pack('>I', len(data)) + c + struct.pack('>I', zlib.crc32(c) & 0xFFFFFFFF)
+        raw = b''
+        for y in range(h):
+            raw += b'\x00'  # filter none
+            for x in range(w):
+                raw += bytes([r, g, b, 255])
+        ihdr = struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0)
+        return b'\x89PNG\r\n\x1a\n' + chunk(b'IHDR', ihdr) + chunk(b'IDAT', zlib.compress(raw)) + chunk(b'IEND', b'')
+
+    png_bytes = _make_png(1, 1, 128, 128, 128)
+    try:
+        requests.post(
+            f"{COMFYUI_URL}/upload/image",
+            files={"image": ("placeholder.png", io.BytesIO(png_bytes), "image/png")},
+            data={"overwrite": "true"},
+            timeout=5,
+        )
+    except Exception:
+        pass  # ComfyUI may not be up yet; that's okay
+
+
 def submit_to_comfyui(prompt_text):
     """Inject prompt into workflow and POST to ComfyUI. Returns image bytes."""
     workflow = load_workflow()
@@ -124,43 +152,63 @@ def submit_to_comfyui(prompt_text):
     if neg_id:
         workflow[neg_id]["inputs"]["text"] = NEGATIVE_PROMPT
 
-    # Decide: img2img (if user uploaded a custom image) or txt2img (from scratch)
+    # Decide: img2img (if a source image is available) or txt2img (from scratch)
     ksampler_id = find_node_by_class(workflow, "KSampler")
     if not ksampler_id:
         raise RuntimeError("No KSampler node found in workflow")
 
     use_img2img = state.get("uploaded", False)
+    source_path = None
 
     if use_img2img:
-        # Find the best image to use as img2img source:
-        # prefer last generated image (incremental), fall back to user upload
-        generated_path = os.path.join(tempfile.gettempdir(), "last_image.png")
-        uploaded_path = os.path.join(tempfile.gettempdir(), "uploaded_image.jpg")
-        source_path = generated_path if os.path.exists(generated_path) else uploaded_path
+        # Find the best image: prefer last generated (incremental chain), else user upload
+        for candidate in ["last_image.png", "uploaded_image.jpg"]:
+            path = os.path.join(tempfile.gettempdir(), candidate)
+            if os.path.exists(path):
+                source_path = path
+                break
+
+    # Look up the img2img nodes (now always present in the JSON)
+    load_img_id = (
+        find_node_by_title(workflow, "Load Image")
+        or find_node_by_class(workflow, "LoadImage")
+    )
+    vae_encode_id = (
+        find_node_by_title(workflow, "VAE Encode")
+        or find_node_by_class(workflow, "VAEEncode")
+    )
+
+    if source_path is not None and load_img_id and vae_encode_id:
+        # ── img2img / incremental mode ──
         source_name = os.path.basename(source_path)
 
-        if os.path.exists(source_path):
-            with open(source_path, "rb") as f:
-                requests.post(
-                    f"{COMFYUI_URL}/upload/image",
-                    files={"image": (source_name, f, "application/octet-stream")},
-                    data={"overwrite": "true"},
-                    timeout=10,
-                )
-        # Wire KSampler latent_image → VAEEncode (node 9)
-        vae_encode_id = find_node_by_title(workflow, "VAE Encode") or find_node_by_class(workflow, "VAEEncode")
-        if vae_encode_id:
-            workflow[ksampler_id]["inputs"]["latent_image"] = [vae_encode_id, 0]
+        # Upload the source image to ComfyUI so LoadImage can find it
+        with open(source_path, "rb") as f:
+            requests.post(
+                f"{COMFYUI_URL}/upload/image",
+                files={"image": (source_name, f, "application/octet-stream")},
+                data={"overwrite": "true"},
+                timeout=10,
+            )
+
+        # Point LoadImage at the uploaded file
+        workflow[load_img_id]["inputs"]["image"] = source_name
+
+        # Wire KSampler latent_image → VAEEncode
+        workflow[ksampler_id]["inputs"]["latent_image"] = [vae_encode_id, 0]
         workflow[ksampler_id]["inputs"]["denoise"] = 0.6
 
-        # Set LoadImage filename to whatever we uploaded
-        load_img_id = find_node_by_title(workflow, "Load Image") or find_node_by_class(workflow, "LoadImage")
-        if load_img_id:
-            workflow[load_img_id]["inputs"]["image"] = source_name
+        # Ensure state reflects we're in incremental mode
+        with state_lock:
+            state["uploaded"] = True
+
     else:
-        # Wire KSampler latent_image → EmptyLatentImage (node 4)
+        # ── txt2img mode: no source image, start from blank ──
         workflow[ksampler_id]["inputs"]["latent_image"] = ["4", 0]
         workflow[ksampler_id]["inputs"]["denoise"] = 1.0
+
+        # Keep uploaded=False so the next call also starts fresh
+        # (unless a generation later sets it to True for follow-up refinements)
 
     # Randomise seed to avoid cached results
     workflow[ksampler_id]["inputs"]["seed"] = random.randint(0, 2**32 - 1)
@@ -269,7 +317,7 @@ def run_pipeline(duration):
 
 @app.route("/")
 def index():
-    return render_template("index.html")
+    return send_from_directory(app.static_folder, 'index.html')
 
 
 @app.route("/start", methods=["POST"])
@@ -324,6 +372,27 @@ def upload():
     return jsonify({"ok": True, "image_url": "/image"})
 
 
+
+@app.route("/reset", methods=["POST"])
+def reset():
+    """Clear server-side state for a fresh start."""
+    with state_lock:
+        state["status"] = "idle"
+        state["transcript"] = ""
+        state["image_url"] = None
+        state["message"] = "Ready for a fresh start!"
+        state["uploaded"] = False
+    # Also remove temp files so img2img doesn't pick them up
+    for f in ("last_image.png", "uploaded_image.jpg"):
+        p = os.path.join(tempfile.gettempdir(), f)
+        if os.path.exists(p):
+            try:
+                os.unlink(p)
+            except OSError:
+                pass
+    return jsonify({"ok": True})
+
+
 # ── Entry point ───────────────────────────────────────────────────────────────
 
 if __name__ == "__main__":
@@ -335,4 +404,6 @@ if __name__ == "__main__":
     print(f"  Whisper model       : {WHISPER_MODEL} ({WHISPER_DEVICE}/{WHISPER_COMPUTE})")
     print(f"  Open in browser     : http://127.0.0.1:5199")
     print("=" * 55)
+    # Seed a tiny placeholder so LoadImage never errors in ComfyUI
+    _ensure_placeholder()
     app.run(host="0.0.0.0", port=5199, debug=False, threaded=True)

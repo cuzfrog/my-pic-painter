@@ -72,7 +72,19 @@
       ]
     },
     "_meta": {
-      "title": "KSampler"
+      "title": "KSampler",
+      "modes": {
+        "txt2img": {
+          "latent_image": "node 4 (EmptyLatentImage)",
+          "denoise": 1.0,
+          "description": "Generate from scratch — LoadImage not required"
+        },
+        "img2img": {
+          "latent_image": "node 9 (VAEEncode)",
+          "denoise": "0.3-0.7",
+          "description": "Refine previous result or uploaded image incrementally"
+        }
+      }
     }
   },
   "6": {
@@ -107,10 +119,11 @@
   "8": {
     "class_type": "LoadImage",
     "inputs": {
-      "image": "uploaded_image.jpg"
+      "image": "placeholder.png"
     },
     "_meta": {
-      "title": "Load Image"
+      "title": "Load Image",
+      "note": "Loads placeholder.png (seeded at startup) — overwritten with real image for img2img"
     }
   },
   "9": {
