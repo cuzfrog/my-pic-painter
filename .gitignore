@@ -1,2 +1,3 @@
 @ComfyUI/comfy/ldm/models/
 ComfyUI/models/
+__pycache__/
