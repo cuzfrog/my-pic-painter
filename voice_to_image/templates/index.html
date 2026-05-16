@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <title>🎨 Dream Painter</title>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -16,23 +16,25 @@
     --pop3:   #00c2a8;
     --ink:    #1a1a2e;
     --muted:  #6b7a99;
-    --radius: 24px;
+    --radius: 20px;
   }
 
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
+  html, body {
+    height: 100dvh;
+    overflow: hidden;
+  }
+
   body {
     font-family: 'Nunito', sans-serif;
     background: var(--sky);
-    min-height: 100vh;
     display: flex;
     flex-direction: column;
     align-items: center;
-    padding: 24px 16px 48px;
-    overflow-x: hidden;
+    padding: 8px 10px 0;
   }
 
-  /* Floating bubbles background */
   body::before {
     content: '';
     position: fixed; inset: 0;
@@ -43,127 +45,196 @@
     pointer-events: none; z-index: 0;
   }
 
-  .wrap { position: relative; z-index: 1; width: 100%; max-width: 680px; }
+  /* ── Main wrapper: flex column filling viewport ── */
+  .wrap {
+    position: relative; z-index: 1;
+    width: 100%; max-width: 680px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 6px 2px;
+  }
 
-  /* Header */
+  /* ── Header ── */
   .header {
     text-align: center;
-    margin-bottom: 32px;
+    margin-bottom: 2px;
+    flex-shrink: 0;
   }
   .header h1 {
     font-family: 'Fredoka One', cursive;
-    font-size: clamp(2.4rem, 7vw, 3.6rem);
+    font-size: clamp(1.3rem, 5.5vw, 2.4rem);
     color: var(--pop2);
-    line-height: 1.1;
-    text-shadow: 3px 3px 0 #e0d0ff;
-    letter-spacing: 0.5px;
+    line-height: 1.15;
+    text-shadow: 2px 2px 0 #e0d0ff;
+    letter-spacing: 0.3px;
   }
   .header p {
-    font-size: 1.1rem;
+    font-size: 0.75rem;
     color: var(--muted);
     font-weight: 600;
-    margin-top: 6px;
+    margin-top: 1px;
   }
 
-  /* Duration picker */
+  /* ── Duration picker ── */
   .duration-row {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 10px;
-    margin-bottom: 28px;
+    gap: 5px;
+    flex-shrink: 0;
     flex-wrap: wrap;
+    padding: 2px 0;
   }
   .duration-row label {
     font-weight: 800;
     color: var(--ink);
-    font-size: 1rem;
+    font-size: 0.72rem;
   }
   .dur-btn {
     background: white;
-    border: 3px solid #d0d8f0;
+    border: 2px solid #d0d8f0;
     border-radius: 50px;
-    padding: 6px 18px;
+    padding: 2px 12px;
     font-family: 'Nunito', sans-serif;
-    font-size: 0.95rem;
+    font-size: 0.72rem;
     font-weight: 800;
     color: var(--muted);
     cursor: pointer;
     transition: all 0.15s;
   }
-  .dur-btn:hover { border-color: var(--pop2); color: var(--pop2); }
+  .dur-btn:active { transform: scale(0.95); }
   .dur-btn.active {
     background: var(--pop2);
     border-color: var(--pop2);
     color: white;
-    transform: scale(1.08);
+    transform: scale(1.05);
   }
 
-  /* Big record button */
-  .record-area {
+  /* ── Status / transcript / error ticker ── */
+  #statusMsg {
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--ink);
+    text-align: center;
+    min-height: 1.1em;
+    transition: opacity 0.3s;
+    flex-shrink: 0;
+    padding: 1px 0;
+  }
+  #statusMsg.dim { opacity: 0.5; }
+
+  #transcriptBubble {
+    background: white;
+    border-radius: 10px;
+    border: 2px solid #e8eaf8;
+    padding: 3px 10px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    color: var(--pop2);
+    text-align: center;
+    display: none;
+    flex-shrink: 0;
+    margin: 2px 0;
+    box-shadow: 0 2px 8px rgba(132,94,194,0.08);
+    animation: pop-in 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  #transcriptBubble.visible { display: block; }
+
+  .error-box {
+    background: #fff0f0;
+    border: 2px solid var(--pop1);
+    border-radius: 10px;
+    padding: 3px 10px;
+    color: #c0392b;
+    font-weight: 700;
+    font-size: 0.7rem;
+    text-align: center;
+    display: none;
+    flex-shrink: 0;
+    margin: 2px 0;
+    animation: pop-in 0.3s ease;
+  }
+  .error-box.visible { display: block; }
+
+  @keyframes pop-in {
+    from { opacity: 0; transform: scale(0.85); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  /* ── IMAGE AREA — fills space, image keeps its aspect ratio ── */
+  .image-frame {
+    flex: 1 1 auto;
+    min-height: 0;
+    align-self: center;
+    width: 100%;
+    max-width: 768px;
+    max-height: 100%;
     display: flex;
-    flex-direction: column;
     align-items: center;
-    gap: 16px;
-    margin-bottom: 32px;
+    justify-content: center;
+    background: white;
+    border: 3px solid #e8eaf8;
+    overflow: hidden;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.06);
+    margin: 4px auto;
+    position: relative;
   }
+  .image-frame img {
+    max-width: 100%;
+    max-height: 100%;
+    width: auto;
+    height: auto;
+    object-fit: contain;
+    display: none;
+  }
+  .image-frame img.visible { display: block; }
 
-  #recordBtn {
-    width: 180px; height: 180px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, var(--pop1) 0%, #ff8e8e 100%);
-    border: none;
-    cursor: pointer;
-    box-shadow: 0 8px 32px rgba(255,107,107,0.4), 0 0 0 0 rgba(255,107,107,0.3);
+  /* Placeholder inside image area */
+  .img-placeholder {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    transition: transform 0.15s, box-shadow 0.15s;
-    position: relative;
+    color: #c8d4e8;
+    text-align: center;
+    padding: 20px;
+    transition: opacity 0.3s;
   }
-  #recordBtn:hover { transform: scale(1.06); }
-  #recordBtn:active { transform: scale(0.96); }
-  #recordBtn.recording {
-    background: linear-gradient(135deg, #ff3c3c 0%, #ff6b6b 100%);
-    animation: pulse 1s ease-in-out infinite;
+  .img-placeholder.hidden { display: none; }
+  .ph-icon {
+    font-size: clamp(3rem, 10vw, 5rem);
+    opacity: 0.5;
+    line-height: 1;
   }
-  #recordBtn.working {
-    background: linear-gradient(135deg, var(--pop3) 0%, #00e0c8 100%);
-    box-shadow: 0 8px 32px rgba(0,194,168,0.4);
-    cursor: not-allowed;
-    animation: spin-glow 2s linear infinite;
-  }
-  #recordBtn.done-state {
-    background: linear-gradient(135deg, var(--grass) 0%, #7de87d 100%);
-    box-shadow: 0 8px 32px rgba(91,201,91,0.4);
+  .ph-text {
+    font-size: 0.85rem;
+    font-weight: 700;
+    opacity: 0.6;
   }
 
-  @keyframes pulse {
-    0%, 100% { box-shadow: 0 8px 32px rgba(255,60,60,0.4), 0 0 0 0 rgba(255,60,60,0.3); }
-    50% { box-shadow: 0 8px 32px rgba(255,60,60,0.6), 0 0 0 24px rgba(255,60,60,0); }
-  }
-  @keyframes spin-glow {
-    0%, 100% { box-shadow: 0 8px 32px rgba(0,194,168,0.6); }
-    50% { box-shadow: 0 8px 48px rgba(0,194,168,0.9); }
-  }
-
-  .btn-icon { font-size: 3rem; line-height: 1; }
-  .btn-label {
-    font-family: 'Fredoka One', cursive;
-    font-size: 1.1rem;
-    color: white;
-    text-shadow: 0 2px 4px rgba(0,0,0,0.2);
-    letter-spacing: 0.5px;
+  /* ── Bottom bar: progress + buttons + hint ── */
+  .bottom-bar {
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 0 6px;
   }
 
-  /* Progress bar */
+  .action-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 18px;
+  }
+
   .progress-wrap {
-    width: 180px;
-    height: 10px;
+    width: 140px; height: 5px;
     background: #dde4f5;
-    border-radius: 10px;
+    border-radius: 5px;
     overflow: hidden;
     display: none;
   }
@@ -172,65 +243,83 @@
     height: 100%;
     background: linear-gradient(90deg, var(--pop2), var(--pop1));
     width: 0%;
-    border-radius: 10px;
+    border-radius: 5px;
     transition: width 0.1s linear;
   }
 
-  /* Status message */
-  #statusMsg {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: var(--ink);
-    text-align: center;
-    min-height: 1.5em;
-    transition: opacity 0.3s;
-  }
-  #statusMsg.dim { opacity: 0.5; }
-
-  /* Transcript bubble */
-  #transcriptBubble {
+  #uploadBtn {
+    width: 52px; height: 52px;
+    border-radius: 50%;
     background: white;
-    border-radius: 20px;
-    border: 3px solid #e8eaf8;
-    padding: 16px 20px;
-    font-size: 1.05rem;
-    font-weight: 600;
-    color: var(--pop2);
-    text-align: center;
-    display: none;
-    margin-bottom: 24px;
-    box-shadow: 0 4px 20px rgba(132,94,194,0.1);
-    animation: pop-in 0.3s cubic-bezier(0.34,1.56,0.64,1);
+    border: 2.5px solid #d0d8f0;
+    cursor: pointer;
+    font-size: 1.4rem;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.15s;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.06);
   }
-  #transcriptBubble.visible { display: block; }
-  @keyframes pop-in {
-    from { opacity: 0; transform: scale(0.85); }
-    to   { opacity: 1; transform: scale(1); }
+  #uploadBtn:active { transform: scale(0.93); background: #f0f3ff; }
+  #uploadBtn.has-image {
+    border-color: var(--grass);
+    background: #eaffea;
   }
 
-  /* Image display */
-  .image-frame {
-    width: 100%;
-    background: white;
-    border-radius: var(--radius);
-    border: 4px solid #e8eaf8;
-    overflow: hidden;
-    box-shadow: 0 12px 40px rgba(0,0,0,0.08);
-    display: none;
-    animation: pop-in 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  #recordBtn {
+    width: 76px; height: 76px;
+    border-radius: 50%;
+    background: linear-gradient(135deg, var(--pop1) 0%, #ff8e8e 100%);
+    border: none;
+    cursor: pointer;
+    box-shadow: 0 4px 16px rgba(255,107,107,0.35);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0px;
+    transition: transform 0.15s, box-shadow 0.15s;
+    position: relative;
   }
-  .image-frame.visible { display: block; }
-  .image-frame img {
-    width: 100%;
-    height: auto;
-    display: block;
+  #recordBtn:active { transform: scale(0.94); }
+  #recordBtn.recording {
+    background: linear-gradient(135deg, #ff3c3c 0%, #ff6b6b 100%);
+    animation: pulse 1s ease-in-out infinite;
+  }
+  #recordBtn.working {
+    background: linear-gradient(135deg, var(--pop3) 0%, #00e0c8 100%);
+    box-shadow: 0 4px 16px rgba(0,194,168,0.35);
+    cursor: not-allowed;
+    animation: spin-glow 2s linear infinite;
+  }
+  #recordBtn.done-state {
+    background: linear-gradient(135deg, var(--grass) 0%, #7de87d 100%);
+    box-shadow: 0 4px 16px rgba(91,201,91,0.35);
   }
 
-  /* Spinner overlay inside button while working */
+  @keyframes pulse {
+    0%, 100% { box-shadow: 0 4px 16px rgba(255,60,60,0.35), 0 0 0 0 rgba(255,60,60,0.2); }
+    50%      { box-shadow: 0 4px 16px rgba(255,60,60,0.5), 0 0 0 14px rgba(255,60,60,0); }
+  }
+  @keyframes spin-glow {
+    0%, 100% { box-shadow: 0 4px 16px rgba(0,194,168,0.5); }
+    50%      { box-shadow: 0 4px 28px rgba(0,194,168,0.75); }
+  }
+
+  .btn-icon { font-size: 1.7rem; line-height: 1; }
+  .btn-label {
+    font-family: 'Fredoka One', cursive;
+    font-size: 0.6rem;
+    color: white;
+    text-shadow: 0 1px 3px rgba(0,0,0,0.2);
+    letter-spacing: 0.3px;
+  }
+
   .spinner {
     position: absolute;
-    width: 60px; height: 60px;
-    border: 5px solid rgba(255,255,255,0.3);
+    width: 28px; height: 28px;
+    border: 3px solid rgba(255,255,255,0.3);
     border-top-color: white;
     border-radius: 50%;
     animation: rot 0.8s linear infinite;
@@ -241,93 +330,111 @@
   #recordBtn.working .btn-label { display: none; }
   @keyframes rot { to { transform: rotate(360deg); } }
 
-  /* Error state */
-  .error-box {
-    background: #fff0f0;
-    border: 3px solid var(--pop1);
-    border-radius: 16px;
-    padding: 14px 18px;
-    color: #c0392b;
-    font-weight: 700;
-    text-align: center;
-    display: none;
-    margin-top: 16px;
-    animation: pop-in 0.3s ease;
-  }
-  .error-box.visible { display: block; }
-
-  /* Footer hint */
   .hint {
-    margin-top: 24px;
     text-align: center;
-    font-size: 0.85rem;
+    font-size: 0.62rem;
     color: var(--muted);
     font-weight: 600;
+    line-height: 1.2;
+  }
+
+  /* ── Desktop: larger controls ── */
+  @media (min-width: 600px) {
+    body { padding: 12px 16px 0; }
+    .wrap { padding: 8px 6px 4px; }
+    .header { margin-bottom: 6px; }
+    .header h1 { font-size: clamp(2rem, 5vw, 2.8rem); }
+    .header p { font-size: 0.9rem; }
+    .duration-row { gap: 8px; padding: 3px 0; }
+    .duration-row label { font-size: 0.82rem; }
+    .dur-btn { padding: 4px 16px; font-size: 0.82rem; border-width: 2.5px; }
+    #statusMsg { font-size: 0.82rem; }
+    #transcriptBubble { font-size: 0.85rem; padding: 5px 14px; }
+    .error-box { font-size: 0.82rem; }
+    .image-frame { margin: 6px 0; }
+    .ph-text { font-size: 1rem; }
+    .bottom-bar { gap: 6px; padding: 6px 0 8px; }
+    #recordBtn { width: 100px; height: 100px; }
+    #uploadBtn { width: 64px; height: 64px; font-size: 1.6rem; }
+    .btn-icon { font-size: 2rem; }
+    .btn-label { font-size: 0.7rem; }
+    .hint { font-size: 0.72rem; }
+  }
+
+  @media (min-width: 900px) {
+    #recordBtn { width: 120px; height: 120px; }
+    #uploadBtn { width: 72px; height: 72px; font-size: 1.8rem; }
+    .btn-icon { font-size: 2.4rem; }
+    .btn-label { font-size: 0.8rem; }
   }
 </style>
 </head>
 <body>
 <div class="wrap">
 
+  <!-- ── TOP: compact controls ── -->
   <header class="header">
     <h1>🎨 Dream Painter</h1>
     <p>Say what you want to see, and watch it appear!</p>
   </header>
 
-  <!-- Duration chooser -->
   <div class="duration-row">
-    <label>⏱ How long to listen?</label>
+    <label>⏱</label>
     <button class="dur-btn" data-s="3">3s</button>
     <button class="dur-btn active" data-s="5">5s</button>
     <button class="dur-btn" data-s="8">8s</button>
     <button class="dur-btn" data-s="10">10s</button>
   </div>
 
-  <!-- Record button area -->
-  <div class="record-area">
-    <button id="recordBtn" onclick="startPipeline()">
-      <div class="spinner"></div>
-      <span class="btn-icon">🎤</span>
-      <span class="btn-label">Tap &amp; Talk!</span>
-    </button>
-    <div class="progress-wrap" id="progressWrap">
-      <div class="progress-bar" id="progressBar"></div>
-    </div>
-    <div id="statusMsg" class="dim">Ready — tap the button and describe your picture!</div>
-  </div>
-
-  <!-- What was heard -->
+  <div id="statusMsg" class="dim">Ready — tap the mic!</div>
   <div id="transcriptBubble"></div>
-
-  <!-- Error box -->
   <div class="error-box" id="errorBox"></div>
 
-  <!-- Generated image -->
+  <!-- ── CENTER: always-visible image area ── -->
   <div class="image-frame" id="imageFrame">
+    <div class="img-placeholder" id="imgPlaceholder">
+      <span class="ph-icon">🖼️</span>
+      <span class="ph-text">Your picture will appear here</span>
+    </div>
     <img id="outputImg" src="" alt="Generated image">
   </div>
 
-  <p class="hint">🌟 Try: "a purple dragon flying over a rainbow castle" or "a cat astronaut on the moon"</p>
+  <!-- ── BOTTOM: button bar ── -->
+  <div class="bottom-bar">
+    <div class="progress-wrap" id="progressWrap">
+      <div class="progress-bar" id="progressBar"></div>
+    </div>
+    <div class="action-row">
+      <button id="uploadBtn" onclick="document.getElementById('fileInput').click()" title="Upload a picture">📷</button>
+      <button id="recordBtn" onclick="startPipeline()">
+        <div class="spinner"></div>
+        <span class="btn-icon">🎤</span>
+        <span class="btn-label">Tap &amp; Talk!</span>
+      </button>
+    </div>
+    <input type="file" id="fileInput" accept="image/*" style="display:none" onchange="handleUpload(this)">
+    <p class="hint">🌟 "a purple dragon over a rainbow castle"</p>
+  </div>
 
 </div>
 
 <script>
-let duration = 5;
-let pollTimer = null;
-let progressTimer = null;
-let progressStart = null;
+var duration = 5;
+var pollTimer = null;
+var progressTimer = null;
+var progressStart = null;
+var maxUploadDim = 1024;
 
-// Duration buttons
-document.querySelectorAll('.dur-btn').forEach(btn => {
-  btn.addEventListener('click', () => {
-    document.querySelectorAll('.dur-btn').forEach(b => b.classList.remove('active'));
+document.querySelectorAll('.dur-btn').forEach(function(btn) {
+  btn.addEventListener('click', function() {
+    document.querySelectorAll('.dur-btn').forEach(function(b) { b.classList.remove('active'); });
     btn.classList.add('active');
     duration = parseInt(btn.dataset.s);
   });
 });
 
 function setBtn(mode) {
-  const btn = document.getElementById('recordBtn');
+  var btn = document.getElementById('recordBtn');
   btn.className = '';
   if (mode === 'recording') btn.classList.add('recording');
   else if (mode === 'working') btn.classList.add('working');
@@ -335,16 +442,16 @@ function setBtn(mode) {
 }
 
 function showProgress(secs) {
-  const wrap = document.getElementById('progressWrap');
-  const bar  = document.getElementById('progressBar');
+  var wrap = document.getElementById('progressWrap');
+  var bar  = document.getElementById('progressBar');
   wrap.classList.add('visible');
   bar.style.width = '0%';
   progressStart = Date.now();
   clearInterval(progressTimer);
-  progressTimer = setInterval(() => {
-    const pct = Math.min(100, ((Date.now() - progressStart) / (secs * 1000)) * 100);
+  progressTimer = setInterval(function() {
+    var pct = Math.min(100, ((Date.now() - progressStart) / (secs * 1000)) * 100);
     bar.style.width = pct + '%';
-    if (pct >= 100) { clearInterval(progressTimer); }
+    if (pct >= 100) clearInterval(progressTimer);
   }, 50);
 }
 
@@ -354,14 +461,14 @@ function hideProgress() {
   document.getElementById('progressBar').style.width = '0%';
 }
 
-function setStatus(msg, dim=false) {
-  const el = document.getElementById('statusMsg');
+function setStatus(msg, dim) {
+  var el = document.getElementById('statusMsg');
   el.textContent = msg;
   el.className = dim ? 'dim' : '';
 }
 
 function showTranscript(text) {
-  const el = document.getElementById('transcriptBubble');
+  var el = document.getElementById('transcriptBubble');
   el.textContent = '💬 "' + text + '"';
   el.classList.add('visible');
 }
@@ -371,7 +478,7 @@ function hideTranscript() {
 }
 
 function showError(msg) {
-  const el = document.getElementById('errorBox');
+  var el = document.getElementById('errorBox');
   el.textContent = '⚠️ ' + msg;
   el.classList.add('visible');
 }
@@ -381,40 +488,90 @@ function hideError() {
 }
 
 function showImage(url) {
-  const frame = document.getElementById('imageFrame');
-  const img   = document.getElementById('outputImg');
-  img.src = url + '?t=' + Date.now();  // cache bust
-  frame.classList.add('visible');
+  var img = document.getElementById('outputImg');
+  var placeholder = document.getElementById('imgPlaceholder');
+  var uploadBtn = document.getElementById('uploadBtn');
+  img.src = url + '?t=' + Date.now();
+  img.classList.add('visible');
+  placeholder.classList.add('hidden');
+  uploadBtn.classList.add('has-image');
+}
+
+function hideImage() {
+  var img = document.getElementById('outputImg');
+  var placeholder = document.getElementById('imgPlaceholder');
+  var uploadBtn = document.getElementById('uploadBtn');
+  img.classList.remove('visible');
+  img.src = '';
+  placeholder.classList.remove('hidden');
+  uploadBtn.classList.remove('has-image');
+}
+
+/* ── Client-side image resize & upload ── */
+function handleUpload(input) {
+  if (!input.files || !input.files[0]) return;
+  var file = input.files[0];
+  var reader = new FileReader();
+  reader.onload = function(e) {
+    var img = new Image();
+    img.onload = function() {
+      var w = img.width, h = img.height;
+      var scale = Math.min(maxUploadDim / w, maxUploadDim / h, 1);
+      var nw = Math.round(w * scale);
+      var nh = Math.round(h * scale);
+
+      var canvas = document.createElement('canvas');
+      canvas.width = nw;
+      canvas.height = nh;
+      var ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, nw, nh);
+
+      canvas.toBlob(function(blob) {
+        var form = new FormData();
+        form.append('image', blob, 'upload.jpg');
+        fetch('/upload', { method: 'POST', body: form })
+          .then(function(r) { return r.json(); })
+          .then(function(data) {
+            if (data.ok) {
+              showImage(data.image_url);
+              setStatus('📷 Image ready — tap mic to modify it!');
+            } else {
+              showError(data.error || 'Upload failed');
+            }
+          })
+          .catch(function() { showError('Upload failed — is the server running?'); });
+      }, 'image/jpeg', 0.85);
+    };
+    img.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+  input.value = '';  // allow re-uploading same file
 }
 
 async function startPipeline() {
-  // Prevent double-click while running
-  const s = await (await fetch('/status')).json();
+  var s = await (await fetch('/status')).json();
   if (['recording','transcribing','generating'].includes(s.status)) return;
 
-  // Reset UI
   hideError();
   hideTranscript();
-  document.getElementById('imageFrame').classList.remove('visible');
+  hideImage();
   setBtn('recording');
   setStatus('🎤 Listening…');
   showProgress(duration);
 
-  // Kick off backend
   await fetch('/start', {
     method: 'POST',
     headers: {'Content-Type':'application/json'},
-    body: JSON.stringify({duration})
+    body: JSON.stringify({duration: duration})
   });
 
-  // Poll for updates
   clearInterval(pollTimer);
   pollTimer = setInterval(poll, 600);
 }
 
 async function poll() {
   try {
-    const s = await (await fetch('/status')).json();
+    var s = await (await fetch('/status')).json();
     setStatus(s.message || '');
 
     if (s.status === 'recording') {

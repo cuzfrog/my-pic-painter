@@ -103,5 +103,30 @@
     "_meta": {
       "title": "Save Image"
     }
+  },
+  "8": {
+    "class_type": "LoadImage",
+    "inputs": {
+      "image": "uploaded_image.jpg"
+    },
+    "_meta": {
+      "title": "Load Image"
+    }
+  },
+  "9": {
+    "class_type": "VAEEncode",
+    "inputs": {
+      "pixels": [
+        "8",
+        0
+      ],
+      "vae": [
+        "1",
+        2
+      ]
+    },
+    "_meta": {
+      "title": "VAE Encode"
+    }
   }
 }

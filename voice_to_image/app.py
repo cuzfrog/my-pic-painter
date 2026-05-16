@@ -61,6 +61,7 @@ state = {
     "transcript": "",
     "image_url": None,
     "message": "Ready!",
+    "uploaded": False,       # whether a custom image has been uploaded
 }
 state_lock = threading.Lock()
 
@@ -96,6 +97,14 @@ def find_node_by_title(workflow, title):
     return None
 
 
+def find_node_by_class(workflow, class_type):
+    """Find a node ID by its class_type field."""
+    for node_id, node in workflow.items():
+        if node.get("class_type") == class_type:
+            return node_id
+    return None
+
+
 def submit_to_comfyui(prompt_text):
     """Inject prompt into workflow and POST to ComfyUI. Returns image bytes."""
     workflow = load_workflow()
@@ -106,20 +115,55 @@ def submit_to_comfyui(prompt_text):
         workflow[pos_id]["inputs"]["text"] = prompt_text
     else:
         # Fallback: find first CLIPTextEncode node
-        for node_id, node in workflow.items():
-            if node.get("class_type") == "CLIPTextEncode":
-                workflow[node_id]["inputs"]["text"] = prompt_text
-                break
+        pos_id = find_node_by_class(workflow, "CLIPTextEncode")
+        if pos_id:
+            workflow[pos_id]["inputs"]["text"] = prompt_text
 
     # Inject negative prompt
     neg_id = find_node_by_title(workflow, "negative")
     if neg_id:
         workflow[neg_id]["inputs"]["text"] = NEGATIVE_PROMPT
 
+    # Decide: img2img (if user uploaded a custom image) or txt2img (from scratch)
+    ksampler_id = find_node_by_class(workflow, "KSampler")
+    if not ksampler_id:
+        raise RuntimeError("No KSampler node found in workflow")
+
+    use_img2img = state.get("uploaded", False)
+
+    if use_img2img:
+        # Find the best image to use as img2img source:
+        # prefer last generated image (incremental), fall back to user upload
+        generated_path = os.path.join(tempfile.gettempdir(), "last_image.png")
+        uploaded_path = os.path.join(tempfile.gettempdir(), "uploaded_image.jpg")
+        source_path = generated_path if os.path.exists(generated_path) else uploaded_path
+        source_name = os.path.basename(source_path)
+
+        if os.path.exists(source_path):
+            with open(source_path, "rb") as f:
+                requests.post(
+                    f"{COMFYUI_URL}/upload/image",
+                    files={"image": (source_name, f, "application/octet-stream")},
+                    data={"overwrite": "true"},
+                    timeout=10,
+                )
+        # Wire KSampler latent_image → VAEEncode (node 9)
+        vae_encode_id = find_node_by_title(workflow, "VAE Encode") or find_node_by_class(workflow, "VAEEncode")
+        if vae_encode_id:
+            workflow[ksampler_id]["inputs"]["latent_image"] = [vae_encode_id, 0]
+        workflow[ksampler_id]["inputs"]["denoise"] = 0.6
+
+        # Set LoadImage filename to whatever we uploaded
+        load_img_id = find_node_by_title(workflow, "Load Image") or find_node_by_class(workflow, "LoadImage")
+        if load_img_id:
+            workflow[load_img_id]["inputs"]["image"] = source_name
+    else:
+        # Wire KSampler latent_image → EmptyLatentImage (node 4)
+        workflow[ksampler_id]["inputs"]["latent_image"] = ["4", 0]
+        workflow[ksampler_id]["inputs"]["denoise"] = 1.0
+
     # Randomise seed to avoid cached results
-    for node in workflow.values():
-        if node.get("class_type") == "KSampler":
-            node["inputs"]["seed"] = random.randint(0, 2**32 - 1)
+    workflow[ksampler_id]["inputs"]["seed"] = random.randint(0, 2**32 - 1)
 
     client_id = str(uuid.uuid4())
     payload = {"prompt": workflow, "client_id": client_id}
@@ -207,7 +251,8 @@ def run_pipeline(duration):
         with open(img_path, "wb") as f:
             f.write(image_bytes)
 
-        set_state(status="done", image_url="/image", message=f'Here it is! "{transcript}"')
+        set_state(status="done", image_url="/image", uploaded=True,
+                  message=f'Here it is! "{transcript}"')
 
     except FileNotFoundError as e:
         set_state(status="error", message=f"Setup needed: {e}")
@@ -247,11 +292,36 @@ def status():
 def image():
     img_path = os.path.join(tempfile.gettempdir(), "last_image.png")
     if not os.path.exists(img_path):
+        # fallback to uploaded image
+        img_path = os.path.join(tempfile.gettempdir(), "uploaded_image.jpg")
+    if not os.path.exists(img_path):
         return "No image yet", 404
     with open(img_path, "rb") as f:
         data = f.read()
-    # Cache-busting via unique etag
-    return Response(data, mimetype="image/png", headers={"Cache-Control": "no-store"})
+    mimetype = "image/jpeg" if img_path.endswith(".jpg") else "image/png"
+    return Response(data, mimetype=mimetype, headers={"Cache-Control": "no-store"})
+
+
+@app.route("/upload", methods=["POST"])
+def upload():
+    """Accept a client-resized JPEG image and save it as the starting canvas."""
+    if "image" not in request.files:
+        return jsonify({"error": "No image file in request"}), 400
+
+    file = request.files["image"]
+    if file.filename == "":
+        return jsonify({"error": "Empty filename"}), 400
+
+    img_path = os.path.join(tempfile.gettempdir(), "uploaded_image.jpg")
+    file.save(img_path)
+
+    with state_lock:
+        state["uploaded"] = True
+        state["image_url"] = "/image"
+        state["status"] = "idle"
+        state["message"] = "Image uploaded! Tap the mic to modify it."
+
+    return jsonify({"ok": True, "image_url": "/image"})
 
 
 # ── Entry point ───────────────────────────────────────────────────────────────
